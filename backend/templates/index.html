@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ESTIMATION DASHBOARD</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  <style>
+    .brand-title {
+      font-weight: 800; letter-spacing:.06em;
+      background: linear-gradient(90deg,#7bd0ff 0%,#7b8bff 50%,#d19bff 100%);
+      -webkit-background-clip:text; background-clip:text; color:transparent;
+      text-transform: uppercase; margin:0;
+    }
+    .muted { opacity:.75 }
+    .table-scroll{ max-height: calc(100vh - 260px); overflow:auto }
+    .kv.kv-left th, .kv.kv-left td { text-align:left; }
+
+    .results-actions{
+      display:flex; gap:.5rem; align-items:center; justify-content:flex-end;
+      margin-bottom:.5rem; flex-wrap:wrap;
+    }
+    .results-actions .btn{
+      padding:.5rem .75rem; border-radius:.5rem; border:1px solid var(--border, #2a2a2a);
+      background:var(--surface-2, #1c1c1c); color:var(--text, #e6e6e6);
+      cursor:pointer; font-size:.9rem;
+    }
+    .results-actions .btn:hover{ filter:brightness(1.1); }
+    .results-actions a.btn{ text-decoration:none; display:inline-block }
+
+    .settings-toggle{
+      margin-left:auto; border:1px solid var(--border, #2a2a2a);
+      background:var(--surface-2,#1c1c1c); color:var(--text,#e6e6e6);
+      border-radius:.5rem; padding:.4rem .6rem; cursor:pointer;
+    }
+    .settings-toggle:hover{ filter:brightness(1.1); }
+
+    .settings-panel{
+      position:fixed; right:1rem; top:4.5rem; width:min(520px, calc(100vw - 2rem));
+      max-height:calc(100vh - 6rem); overflow:auto; z-index:20; display:none;
+    }
+    .settings-panel.open{ display:block; }
+    .settings-grid{ display:grid; grid-template-columns: 1fr 1fr; gap:.75rem; }
+    .settings-grid .field{ display:flex; flex-direction:column; gap:.25rem; }
+    .small { font-size:.85rem; opacity:.8 }
+    .separator { height:1px; background:var(--border,#2a2a2a); margin:1rem 0; }
+
+    /* History table */
+    .hist-actions { display:flex; gap:.5rem; margin-bottom:.5rem; flex-wrap:wrap; align-items:center }
+    #historyTable { width:100%; border-collapse:separate; border-spacing:0; }
+    #historyTable th, #historyTable td { padding:.5rem .6rem; border-bottom:1px solid var(--border,#2a2a2a); }
+    #historyTable th { position:sticky; top:0; background:var(--surface-1,#141414); z-index:1; }
+    .chip { padding:.2rem .45rem; border:1px solid var(--border,#2a2a2a); border-radius:.45rem; font-size:.8rem; }
+  </style>
+</head>
+<body>
+  <div class="page">
+
+    <!-- Top bar -->
+    <header class="topbar">
+      <h1 class="brand-title">ESTIMATION DASHBOARD</h1>
+      <div class="company">
+        <img src="{{ url_for('static', filename='assets/download.jpg') }}" alt="Company Logo" class="company-logo">
+        <div class="company-name">WESTERN HEAT AND FORGE PVT LTD</div>
+      </div>
+      <button id="settingsBtn" class="settings-toggle" type="button" aria-expanded="false" aria-controls="settingsPanel" title="Settings">⚙️</button>
+    </header>
+
+    <div class="layout">
+
+      <!-- INPUTS -->
+      <div class="left-col">
+        <form id="estimationForm" method="POST" class="card">
+          <h2 class="section-title">Input Data</h2>
+
+          <!-- Section 1: Customer & Part -->
+          <fieldset class="fieldset">
+            <legend>Customer & Part</legend>
+            <div class="grid two">
+              <div class="field">
+                <label>Customer name</label>
+                <input id="customer_name" name="customer_name" type="text" placeholder="Customer" value="{{ request.form.get('customer_name','') }}">
+              </div>
+              <div class="field">
+                <label>Part Number</label>
+                <input id="part_number" name="part_number" type="text" placeholder="Part No." value="{{ request.form.get('part_number','') }}">
+              </div>
+              <div class="field">
+                <label>Drawing Number</label>
+                <input id="drawing_number" name="drawing_number" type="text" placeholder="Drawing No." value="{{ request.form.get('drawing_number','') }}">
+              </div>
+              <div class="field">
+                <label>Part Description</label>
+                <input id="part_description" name="part_description" type="text" placeholder="Description" value="{{ request.form.get('part_description','') }}">
+              </div>
+              <div class="field">
+                <label>Category</label>
+                <select id="category" name="category">
+                  {% set cat = request.form.get('category','Domestic') %}
+                  <option value="Domestic" {% if cat=='Domestic' %}selected{% endif %}>Domestic</option>
+                  <option value="Export" {% if cat=='Export' %}selected{% endif %}>Export</option>
+                </select>
+              </div>
+            </div>
+          </fieldset>
+
+          <!-- Section 2: Process Inputs -->
+          <fieldset class="fieldset">
+            <legend>Process Inputs</legend>
+            <div class="grid two">
+              <div class="field">
+                <label>Net Weight (kg)</label>
+                <input id="net_wt" name="net_wt" type="number" step="0.001" placeholder="e.g. 10" value="{{ request.form.get('net_wt','') }}" required>
+              </div>
+
+              <div class="field">
+                <label>Currency</label>
+                <select id="currency" name="currency" required>
+                  {% for c in currencies %}
+                    <option value="{{ c }}" {% if request.form.get('currency') == c %}selected{% endif %}>{{ c }}</option>
+                  {% endfor %}
+                </select>
+                <div class="small muted">Use ⚙️ to set custom INR-per-unit rates.</div>
+              </div>
+
+              <div class="field">
+                <label>Forging Unit</label>
+                <select id="forging_unit" name="forging_unit" required>
+                  {% for u in forging_units %}
+                    <option value="{{ u }}" {% if request.form.get('forging_unit') == u %}selected{% endif %}>{{ u }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+
+              <div class="field">
+                <label>Job Complexity</label>
+                <select id="job_complexity" name="job_complexity" required>
+                  {% for j in job_complexities %}
+                    <option value="{{ j }}" {% if request.form.get('job_complexity') == j %}selected{% endif %}>{{ j }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+
+              <div class="field">
+                <label>RM Grade</label>
+                <select id="rm_grade" name="rm_grade" required>
+                  {% for g in rm_grades %}
+                    <option value="{{ g }}" {% if request.form.get('rm_grade') == g %}selected{% endif %}>{{ g }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+
+              <div class="field">
+                <label>RM Type</label>
+                <select id="rm_type" name="rm_type" required>
+                  {% for t in rm_types %}
+                    <option value="{{ t }}" {% if request.form.get('rm_type') == t %}selected{% endif %}>{{ t }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+
+              <div class="field">
+                <label>HT Process (Auto if left blank)</label>
+                <select id="ht_process" name="ht_process">
+                  <option value="" {% if not request.form.get('ht_process') %}selected{% endif %}>Auto</option>
+                  {% for h in ht_processes %}
+                    <option value="{{ h }}" {% if request.form.get('ht_process') == h %}selected{% endif %}>{{ h }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+
+              <div class="field">
+                <label>Profit /WCI/ICC %</label>
+                <select id="profit_percent" name="profit_percent">
+                  {% set pp = request.form.get('profit_percent','20') %}
+                  {% for p in [5,7,8,10,15,20,25,30,35,40] %}
+                    <option value="{{ p }}" {% if pp|string == p|string %}selected{% endif %}>{{ p }}%</option>
+                  {% endfor %}
+                </select>
+              </div>
+            </div>
+          </fieldset>
+
+          <!-- Section 3: Commercial -->
+          <fieldset class="fieldset">
+            <legend>Commercial</legend>
+            <div class="grid two">
+              <div class="field">
+                <label>Freight Rate (per kg)</label>
+                <input id="freight_rate" name="freight_rate" type="number" step="0.01" placeholder="e.g. 40" value="{{ request.form.get('freight_rate','') }}">
+                <div class="small muted">Base rate is assumed in INR; output shows selected currency for Unit Cost.</div>
+              </div>
+              <div class="field">
+                <label>Customer RFQ qty (Annual)</label>
+                <input id="rfq_qty_annual" name="rfq_qty_annual" type="number" step="1" placeholder="e.g. 6000" value="{{ request.form.get('rfq_qty_annual','') }}">
+              </div>
+              <div class="field">
+                <label>Customer Batch Quantity</label>
+                <input id="customer_batch_qty" name="customer_batch_qty" type="number" step="1" placeholder="e.g. 500" value="{{ request.form.get('customer_batch_qty','') }}">
+              </div>
+              <div class="field">
+                <label>Package?</label>
+                <select id="pkg_toggle" name="pkg_toggle">
+                  <option value="yes" {% if request.form.get('pkg_toggle','yes') == 'yes' %}selected{% endif %}>Yes</option>
+                  <option value="no"  {% if request.form.get('pkg_toggle') == 'no' %}selected{% endif %}>No</option>
+                </select>
+              </div>
+            </div>
+          </fieldset>
+
+          <div class="actions">
+            <button type="submit" class="btn btn-primary">Calculate</button>
+            <button type="button" class="btn btn-secondary" id="resetBtn">Reset</button>
+          </div>
+        </form>
+
+        {% if lookup_messages and lookup_messages|length %}
+        <div class="card">
+          <h3>Auto Lookups</h3>
+          <ul class="lookups">
+            {% for m in lookup_messages %}
+              <li>{{ m }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- RIGHT COLUMN -->
+      <div class="right-col">
+
+        <!-- RESULTS -->
+        <div class="card">
+          <h3>Results</h3>
+
+          <div class="results-actions">
+            <button type="button" class="btn" id="exportResultsBtn">Export Current Results (CSV)</button>
+            <a class="btn" href="/history/xlsx">Download History (Excel)</a>
+            <a class="btn" href="/history/csv">Download History (CSV)</a>
+            <a class="btn" href="/api/history" target="_blank" rel="noopener">View History (JSON)</a>
+          </div>
+
+          {% if result %}
+          <div class="table-scroll">
+            <table class="kv kv-left" id="resultsTable">
+              <thead>
+                <tr><th>Metric</th><th>Value</th></tr>
+              </thead>
+              <tbody>
+                {% for key in ordered_keys %}
+                  {% if result.get(key) not in ("", None) %}
+                  <tr>
+                    <th>{{ key }}</th>
+                    <td>{{ result.get(key) }}</td>
+                  </tr>
+                  {% endif %}
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+            <p class="muted">Run a calculation to see the results.</p>
+          {% endif %}
+        </div>
+
+        <!-- HISTORY -->
+        <div class="card">
+          <h3>History</h3>
+          <div class="hist-actions">
+            <button type="button" class="btn" id="histRefreshBtn">Refresh</button>
+            <button type="button" class="btn" id="histLoadBtn">Load Selected</button>
+            <button type="button" class="btn" id="histDeleteBtn">Delete Selected</button>
+            <button type="button" class="btn" id="histDLXlsxBtn">Download Selected (Excel)</button>
+            <button type="button" class="btn" id="histDLCsvBtn">Download Selected (CSV)</button>
+          </div>
+
+          <div class="table-scroll" style="max-height:360px">
+            <table id="historyTable">
+              <thead>
+                <tr>
+                  <th style="width:32px">
+                    <input type="checkbox" id="histSelectAll">
+                  </th>
+                  <th>Timestamp</th>
+                  <th>Customer</th>
+                  <th>Part No.</th>
+                  <th>Category</th>
+                  <th>Unit Cost</th>
+                  <th>Currency</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="historyTbody">
+                <tr><td colspan="8" class="muted">No history yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- SETTINGS PANEL -->
+    <div id="settingsPanel" class="card settings-panel" aria-hidden="true">
+      <h3>Settings</h3>
+
+      <div class="switcher" style="margin-bottom:.75rem">
+        <label class="switch">
+          <input id="rememberSwitch" type="checkbox">
+          <span class="slider"></span>
+        </label>
+        <span>Remember inputs for next estimation</span>
+      </div>
+      <p class="muted">If enabled, your fields stay populated. Click “Reset” to clear.</p>
+
+      <div class="separator"></div>
+
+      <h4 style="margin:.25rem 0 .5rem">Currency Settings</h4>
+      <p class="small muted">Set <strong>INR per 1 unit</strong> for each currency. Example: if 1 USD = ₹83.25, enter <strong>83.25</strong> for USD.</p>
+
+      <div class="settings-grid" id="currencyGrid">
+        <div class="field">
+          <label>INR per 1 INR</label>
+          <input type="number" step="0.0001" min="0.0001" id="rate_INR" placeholder="1">
+        </div>
+        <div class="field">
+          <label>INR per 1 USD</label>
+          <input type="number" step="0.0001" min="0.0001" id="rate_USD" placeholder="83">
+        </div>
+        <div class="field">
+          <label>INR per 1 EURO</label>
+          <input type="number" step="0.0001" min="0.0001" id="rate_EURO" placeholder="90">
+        </div>
+        <div class="field">
+          <label>INR per 1 GBP</label>
+          <input type="number" step="0.0001" min="0.0001" id="rate_GBP" placeholder="105">
+        </div>
+      </div>
+
+      <div style="margin-top: .75rem; display:flex; gap:.5rem; justify-content:flex-end;">
+        <button type="button" class="btn" id="currencyReloadBtn" title="Reload from server">Reload</button>
+        <button type="button" class="btn btn-primary" id="currencySaveBtn">Save Rates</button>
+      </div>
+      <p id="currencyStatus" class="small muted" style="margin-top:.4rem;"></p>
+    </div>
+
+    <footer class="muted footer">
+      Rates are auto-picked from <code>master_rates.xlsx</code>.
+    </footer>
+  </div>
+
+  <script>
+    // --- Safe toggle for Settings
+    const settingsBtn   = document.getElementById('settingsBtn');
+    const settingsPanel = document.getElementById('settingsPanel');
+    if (settingsBtn && settingsPanel) {
+      settingsBtn.addEventListener('click', () => {
+        const open = settingsPanel.classList.toggle('open');
+        settingsPanel.setAttribute('aria-hidden', String(!open));
+        settingsBtn.setAttribute('aria-expanded', String(open));
+        if (open) loadCurrencyRates();
+      });
+    }
+
+    // --- Remember inputs
+    const form = document.getElementById('estimationForm');
+    const rememberSwitch = document.getElementById('rememberSwitch');
+    const resetBtn = document.getElementById('resetBtn');
+    const STORAGE_KEY = 'whf_estimator_inputs';
+    const REMEMBER_KEY = 'whf_estimator_remember';
+
+    try { if (rememberSwitch) rememberSwitch.checked = localStorage.getItem(REMEMBER_KEY) === '1'; } catch (e) {}
+
+    if (rememberSwitch && rememberSwitch.checked) {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+        for (const [name, value] of Object.entries(saved)) {
+          const el = form.elements.namedItem(name);
+          if (el && value !== undefined && value !== null) el.value = value;
+        }
+      } catch (e) {}
+    }
+
+    if (rememberSwitch) {
+      rememberSwitch.addEventListener('change', () => {
+        try {
+          localStorage.setItem(REMEMBER_KEY, rememberSwitch.checked ? '1' : '0');
+          if (!rememberSwitch.checked) localStorage.removeItem(STORAGE_KEY);
+        } catch (e) {}
+      });
+    }
+
+    form.addEventListener('submit', () => {
+      if (!rememberSwitch || !rememberSwitch.checked) return;
+      const data = {};
+      Array.from(form.elements).forEach(el => {
+        if (!el.name) return;
+        if ((el.type === 'checkbox' || el.type === 'radio')) {
+          if (el.checked) data[el.name] = el.value;
+        } else {
+          data[el.name] = el.value;
+        }
+      });
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (e) {}
+    });
+
+    // --- Reset (clears remembered fields & reloads)
+    resetBtn.addEventListener('click', () => {
+      form.reset();
+      try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+      if (rememberSwitch) rememberSwitch.checked = false;
+      window.location.replace('/');
+    });
+
+    // --- Export current results table to CSV (client-side)
+    const exportBtn = document.getElementById('exportResultsBtn');
+    exportBtn?.addEventListener('click', () => {
+      const table = document.getElementById('resultsTable');
+      if (!table) { alert('No results to export yet.'); return; }
+      const rows = [];
+      rows.push(['Metric','Value']); // header
+      table.querySelectorAll('tbody tr').forEach(tr => {
+        const cols = tr.querySelectorAll('th,td');
+        const metric = (cols[0]?.innerText ?? '').trim();
+        const val    = (cols[1]?.innerText ?? '').trim();
+        rows.push([metric, val]);
+      });
+      const csv = rows.map(r =>
+        r.map(cell => {
+          const needsQuote = /[",\n]/.test(cell);
+          const c = cell.replace(/"/g,'""');
+          return needsQuote ? `"${c}"` : c;
+        }).join(',')
+      ).join('\n');
+      const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+      const url = URL.createObjectURL(blob);
+      const ts = new Date().toISOString().replace(/[:.]/g,'-');
+      const a = document.createElement('a');
+      a.href = url; a.download = `estimation_results_${ts}.csv`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    });
+
+    // ===== Currency Settings =====
+    const rateInputs = {
+      INR: document.getElementById('rate_INR'),
+      USD: document.getElementById('rate_USD'),
+      EURO: document.getElementById('rate_EURO'),
+      GBP: document.getElementById('rate_GBP'),
+    };
+    const currencyStatus = document.getElementById('currencyStatus');
+    const currencyReloadBtn = document.getElementById('currencyReloadBtn');
+    const currencySaveBtn = document.getElementById('currencySaveBtn');
+
+    function setStatus(msg, ok=true){
+      if (!currencyStatus) return;
+      currencyStatus.textContent = msg;
+      currencyStatus.style.color = ok ? 'var(--text,#e6e6e6)' : '#ff7979';
+    }
+
+    async function loadCurrencyRates(){
+      try{
+        setStatus('Loading currency rates…');
+        const res = await fetch('/api/currency/get');
+        const data = await res.json();
+        if (!data.ok) throw new Error('Failed to load currency rates');
+        const rates = data.rates_inr_per || {};
+        ['INR','USD','EURO','GBP'].forEach(k => {
+          if (rateInputs[k]) rateInputs[k].value = rates[k] ?? '';
+        });
+        setStatus('Loaded.', true);
+      }catch(err){
+        setStatus('Could not load currency rates.', false);
+      }
+    }
+
+    async function saveCurrencyRates(){
+      try{
+        const payload = { rates_inr_per: {} };
+        ['INR','USD','EURO','GBP'].forEach(k => {
+          const v = parseFloat(rateInputs[k]?.value || '');
+          if (Number.isFinite(v) && v > 0) payload.rates_inr_per[k] = v;
+        });
+        setStatus('Saving…');
+        const res = await fetch('/api/currency/set', {
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error('Save failed');
+        setStatus('Saved. Recalculating with new rates…', true);
+        setTimeout(() => form.requestSubmit(), 200);
+      }catch(err){
+        setStatus('Save failed. Please check values and try again.', false);
+      }
+    }
+
+    currencyReloadBtn?.addEventListener('click', loadCurrencyRates);
+    currencySaveBtn?.addEventListener('click', saveCurrencyRates);
+
+    // ===== History Panel =====
+    const histRefreshBtn = document.getElementById('histRefreshBtn');
+    const histLoadBtn    = document.getElementById('histLoadBtn');
+    const histDeleteBtn  = document.getElementById('histDeleteBtn');
+    const histDLXlsxBtn  = document.getElementById('histDLXlsxBtn');
+    const histDLCsvBtn   = document.getElementById('histDLCsvBtn');
+    const histSelectAll  = document.getElementById('histSelectAll');
+    const historyTbody   = document.getElementById('historyTbody');
+
+    function selectedIds(){
+      return Array.from(document.querySelectorAll('.hist-row input[type=checkbox]:checked'))
+        .map(cb => cb.value);
+    }
+
+    function renderHistory(rows){
+      historyTbody.innerHTML = '';
+      if (!rows || !rows.length){
+        historyTbody.innerHTML = '<tr><td colspan="8" class="muted">No history yet.</td></tr>';
+        return;
+      }
+      for (const r of rows){
+        const tr = document.createElement('tr');
+        tr.className = 'hist-row';
+        tr.innerHTML = `
+          <td><input type="checkbox" value="${r.id}"></td>
+          <td><span class="chip">${r.timestamp || ''}</span></td>
+          <td>${(r['Customer name']||'').toString()}</td>
+          <td>${(r['Part Number']||'').toString()}</td>
+          <td>${(r['Category']||'').toString()}</td>
+          <td>${(r['Unit Cost']||'').toString()}</td>
+          <td>${(r['Currency']||'').toString()}</td>
+          <td><button class="btn btn-small hist-load-one" data-id="${r.id}">Load</button></td>
+        `;
+        historyTbody.appendChild(tr);
+      }
+      // Per-row load buttons
+      document.querySelectorAll('.hist-load-one').forEach(btn=>{
+        btn.addEventListener('click', async ()=>{
+          await loadOne(btn.dataset.id);
+        });
+      });
+    }
+
+    async function refreshHistory(){
+      try{
+        const res = await fetch('/api/history/list');
+        const data = await res.json();
+        if (!data.ok) throw new Error();
+        renderHistory(data.rows);
+      }catch{
+        renderHistory([]);
+      }
+    }
+
+    async function loadOne(id){
+      try{
+        const res = await fetch(`/api/history/get?id=${encodeURIComponent(id)}`);
+        const data = await res.json();
+        if (!data.ok) throw new Error();
+        const inputs = data.inputs || {};
+        for (const [k,v] of Object.entries(inputs)){
+          const el = form.elements.namedItem(k);
+          if (el != null) el.value = v ?? '';
+        }
+        window.scrollTo({top:0, behavior:'smooth'});
+      }catch(err){
+        alert('Could not load that entry.');
+      }
+    }
+
+    histRefreshBtn?.addEventListener('click', refreshHistory);
+
+    histLoadBtn?.addEventListener('click', async ()=>{
+      const ids = selectedIds();
+      if (ids.length !== 1){ alert('Select exactly one row to load.'); return; }
+      await loadOne(ids[0]);
+    });
+
+    histDeleteBtn?.addEventListener('click', async ()=>{
+      const ids = selectedIds();
+      if (!ids.length){ alert('Select at least one row to delete.'); return; }
+      if (!confirm(`Delete ${ids.length} entr${ids.length>1?'ies':'y'}?`)) return;
+      try{
+        await fetch('/api/history/delete', {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({ids})
+        });
+      }catch(e){}
+      refreshHistory();
+    });
+
+    histDLXlsxBtn?.addEventListener('click', ()=>{
+      const ids = selectedIds();
+      const url = ids.length ? `/history/xlsx?ids=${ids.join(',')}` : '/history/xlsx';
+      window.open(url, '_blank');
+    });
+    histDLCsvBtn?.addEventListener('click', ()=>{
+      const ids = selectedIds();
+      const url = ids.length ? `/history/csv?ids=${ids.join(',')}` : '/history/csv';
+      window.open(url, '_blank');
+    });
+
+    histSelectAll?.addEventListener('change', ()=>{
+      document.querySelectorAll('.hist-row input[type=checkbox]').forEach(cb=>{
+        cb.checked = histSelectAll.checked;
+      });
+    });
+
+    // On first load (and after each POST render), fill History
+    document.addEventListener('DOMContentLoaded', refreshHistory);
+  </script>
+</body>
+</html>
