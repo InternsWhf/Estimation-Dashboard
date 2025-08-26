@@ -1,225 +1,220 @@
-# Comprehensive Manufacturing Cost Estimator
+Perfect 👍 thanks for sharing the draft. Based on all the features, fixes, and updates we discussed for your **Manufacturing Cost Estimator**, here’s a **clean and updated `README.md`**:
 
-This project provides a comprehensive manufacturing cost estimation system for forging operations, calculating all costs from raw material to final pricing including annual projections.
+---
 
-## Features
+# ⚙️ Comprehensive Manufacturing Cost Estimator
+
+This project provides a **full-stack cost estimation system** for forging operations, calculating all costs from raw material to final pricing with annual projections and interactive UI history management.
+
+---
+
+## ✨ Features
 
 ### 📊 **Complete Cost Calculation**
-- **30+ Formulas** covering all aspects of manufacturing cost estimation
-- **Multi-sheet Excel integration** - reads from multiple tabs in input_data.xlsx
-- **Dynamic rate lookup** based on material grade, heat treatment, and type
-- **Annual projections** for RFQ values, raw material costs, and profits
+
+* **35+ formulas** covering all aspects of manufacturing cost estimation
+* Automatic **yield, weight, and shift calculations**
+* Dynamic **rate lookup** based on material grade, raw material type, and heat treatment
+* **Annual projections** for RFQ values, costs, and profits
+* **Shift Adjustment Cost**: newly added formula
+
+  $$
+  \text{Shift Adjustment Cost} = \frac{(WHF\ Shift\ MOQ - Customer\ Batch\ Qty)}{Shift\ Conversion}
+  $$
 
 ### 🏭 **Manufacturing Process Coverage**
-- Raw Material Cost (RM Cost)
-- Flash and Scrap Calculations
-- Forging Conversion Costs
-- Heat Treatment (HT) Costs
-- Magnetic Particle Inspection (MPI/SB/GR) Costs
-- Cutting Costs
-- Testing and Quality Control
-- Freight and Logistics
+
+* Raw Material (RM) Cost
+* Flash & Scrap Calculations
+* Cutting Operations
+* Forging Conversion Costs
+* Heat Treatment (HT)
+* MPI / SB / GR Inspection
+* Packaging & Freight
+* Rejections, WCI/ICC, and Die Factor
 
 ### 💰 **Financial Analysis**
-- Unit Cost Calculations
-- Pricing per Piece and per kg
-- Profit Margins and Markups
-- Working Capital Interest (WCI/ICC)
-- Rejection and Sacrificial Forging Costs
-- Annual Revenue Projections
 
-## File Structure
+* Unit Cost with **currency conversion (₹, \$, €, £)**
+* Pricing per Piece and Annual RFQ Value
+* Profit / WCI / ICC % (customizable dropdown: 5%, 7%, 8%, 10% etc.)
+* Annual revenue projections
+* Gross Profit and one-time Forging Development Costs
+
+### 🖥️ **User Interface (Dashboard)**
+
+* Input form for **drawing and costing parameters**
+* Result section with **all calculated outputs neatly displayed**
+* **History panel**:
+
+  * Saves every calculation automatically (even after reset/close)
+  * Allows viewing, deleting, and re-downloading past calculations
+  * Download selected or all results as **Excel/CSV** (clean, no duplicates)
+  * Excludes unwanted fields (`WCI/ICC` and `Section`) from Excel exports
+
+---
+
+## 📂 File Structure
 
 ```
-Estimation-CDF/
-├── input_data.xlsx              # Multi-tab Excel file with all input data
-│   ├── DRAWING INPUT            # Main input parameters
-│   ├── RM COST                  # Raw material cost rates
-│   ├── HT COST                  # Heat treatment cost rates
-│   ├── CUTTING COST             # Cutting operation rates
-│   ├── DIE MATRL COST           # Die material costs
-│   ├── DIE FACTOR               # Die factor parameters
-│   ├── CYCLE TIME               # Production cycle times
-│   └── SHIFT COST               # Shift-based cost structure
-├── comprehensive_estimator.py   # Main estimation engine
-├── example_usage.py             # Usage examples and comparisons
-├── estimator.py                 # Original simple estimator
-└── README.md                    # This documentation
+Estimator/
+├── backend/
+│   ├── app.py                   # Flask backend server
+│   ├── formulas.py              # Core formula logic
+│   ├── history_manager.py       # Save, load, delete, export history
+│   └── static/ & templates/     # Frontend (HTML, CSS, JS)
+├── input_data.xlsx              # Master Excel (multi-tab inputs)
+│   ├── DRAWING INPUT
+│   ├── RM COST
+│   ├── HT COST
+│   ├── CUTTING COST
+│   ├── DIE MATRL COST
+│   ├── DIE FACTOR
+│   ├── CYCLE TIME
+│   └── SHIFT COST
+├── requirements.txt             # Python dependencies
+└── README.md                    # Documentation
 ```
 
-## Installation & Setup
+---
 
-1. **Prerequisites**
+## ⚡ Installation & Setup
+
+1. Clone the repo:
+
    ```bash
-   pip install pandas numpy openpyxl
+   git clone https://github.com/YashCanDoAnything/Estimation_Sheet.git
+   cd Estimation_Sheet/backend
    ```
 
-2. **Input Data Setup**
-   - Ensure `input_data.xlsx` contains all required sheets
-   - Update rates and parameters in respective tabs as needed
+2. Create a virtual environment and install dependencies:
 
-## Usage
+   ```bash
+   python -m venv .venv
+   .venv\Scripts\activate   # On Windows
+   pip install -r requirements.txt
+   ```
 
-### Basic Usage
+3. Run the server:
+
+   ```bash
+   python app.py
+   ```
+
+4. Open in browser:
+
+   ```
+   http://127.0.0.1:5000
+   ```
+
+---
+
+## 🔢 Available Formulas
+
+### Weights & Capacity
+
+* **Cut Weight (kg)** = Net Wt ÷ Yield
+* **Input Weight (kg)** = Cut Wt × 1.05
+* **WHF Shift MOQ (pcs)** = 21600 ÷ Cycle Time
+* **Shift Tons (tons/shift)** = ((21600 ÷ Cycle Time) × Cut Wt) ÷ 1000
+* **No. of pieces in one lot** = (6 × 60 × 60) ÷ Cycle Time
+* **Batch qty Wt.** = Customer Batch Qty × Cut Wt
+* **Annual Tons** = (RFQ Qty × Cut Wt) ÷ 1000
+
+### Raw Material & Scrap
+
+* **RM Cost (Rs/pc)** = Input Wt × RM Rate
+* **Flash Rs/Pc** = (Input Wt – Net Wt) × 0.8 × Flash Scrap Rate
+* **Net RM Cost** = RM Cost – Flash
+
+### Process Costs
+
+* **Cutting (Rs/pc)** = Cut Wt × Cutting Rate
+* **Forging Conversion Cost** = Cut Wt × Conv Rate
+* **HT Cost** = Net Wt × HT Rate
+* **MPI/SB/GR Cost** = Net Wt × MPI/SB/GR Rate
+
+### Totals & Profit
+
+* **Total Cost** = Net RM Cost + Cutting + Forging Conv + HT + MPI/SB/GR
+* **Profit /WCI/ICC %** = Configurable (5%, 7%, 8%, 10%, etc.)
+* **Profit (on Total)** = % × Total
+* **Forge Shop Total** = Total + Profit
+* **Rejection (RM + Conv)** = Forge Shop Total × Rejection Rate
+* **Gross Profit** = Price per Piece – (RM + Conv + HT + Freight + Pkg)
+
+### Packaging & Freight
+
+* **Pkg Cost/Pc** = Net Wt × Pkg Rate (if enabled)
+* **Freight Rs/Pc** = Net Wt × Freight Rate
+
+### Pricing
+
+* **Unit Cost** = Forge Shop Total + Rejection + Packaging + Freight
+* **Unit Cost (with currency)** = Converted to ₹ / \$ / € / £
+* **Price per Piece** = Unit Cost
+
+### Annual Projections
+
+* **RFQ Value / Year** = Unit Cost × RFQ Qty
+* **RM / Year** = Net RM Cost × RFQ Qty
+* **Conversion / Year** = Forging Conv Cost × RFQ Qty
+* **Scrap / Year** = Flash × RFQ Qty
+* **Heat Treatment / Year** = HT Cost × RFQ Qty
+* **Profit / Year** = Profit × RFQ Qty
+* **Forging Development Cost** = Die + Sizing + Tooling + Samples
+
+---
+
+## 📜 Example Usage (Python Mode)
 
 ```python
-from comprehensive_estimator import ComprehensiveEstimator
+from formulas import calculate_all
 
-# Initialize estimator
-estimator = ComprehensiveEstimator('input_data.xlsx')
+results = calculate_all({
+    "net_wt": 28.35,
+    "yield": 0.8,
+    "cycle_time": 60,
+    "rm_rate": 85,
+    "ht_rate": 6,
+    "profit_percent": 0.1,
+    "rfq_qty_annual": 2000
+})
 
-# Calculate with default parameters
-results = estimator.calculate_all_formulas()
-
-# Access specific results
-print(f"Unit Cost: Rs. {results['Unit_Cost']}")
-print(f"RFQ Value per Year: Rs. {results['RFQ_Value_per_Year']:,.2f}")
+print(f"Unit Cost: ₹{results['unit_cost']:.2f}")
+print(f"RFQ Value/Year: ₹{results['rfq_value_year']:.2f}")
 ```
 
-### Advanced Usage with Custom Parameters
+---
 
-```python
-# Calculate for specific material and process
-results = estimator.calculate_all_formulas(
-    rm_grade='F316',           # Material grade
-    ht_process='SA',           # Heat treatment process
-    rm_type='Ingot',           # Raw material type
-    material_type='SS Steel'   # Material category
-)
-```
+## 📊 History & Exports
 
-### Run Examples
+* Every calculation is **auto-saved** in local history (DB/JSON).
+* View, delete, or re-open past results in the **History Panel**.
+* Download selected or all history as **Excel / CSV**.
+* Exports exclude unwanted fields (`WCI/ICC`, `Section`).
+* Prevents duplicate rows in history files.
 
-```bash
-# Run comprehensive calculation
-python comprehensive_estimator.py
+---
 
-# Run example scenarios
-python example_usage.py
-```
+## ✅ Example UI Flow
 
-## Available Formulas
+1. Enter input data (Customer, Drawing, Qty, etc.)
+2. Click **Calculate** → outputs appear
+3. Results are **auto-saved** in history
+4. Access history → View, Delete, or Download
 
-### 1. **Basic Calculations**
-- **Yield** = (Net wt / Cut wt)
-- **Input wt** = (Cut wt × Input factor) + Cut wt
-- **Shift tons** = (WHF shift MOQ × Cut wt) / 1000
-- **No. of pieces in one lot** = 3000 / Net wt
+---
 
-### 2. **Cost Components**
-- **RM Cost** = Input wt × RM Rate
-- **Flash** = (Input wt – Net wt) × 0.8 × Flash scrap rate
-- **Net RM Cost** = RM Cost – Flash
-- **Cutting** = (Section²) / (625.16 × 0.9)
-- **Forging Conversion Cost** = Cut wt × Conversion rate
-- **HT Cost** = Net wt × HT rate
-- **MPI/SB/GR Cost** = MPI/SB/GR Rate × Net wt
+## 🛠️ Customization
 
-### 3. **Total Costs**
-- **Total Cost** = Net RM Cost + Cutting + Forging + HT + MPI/SB/GR + Cold Coin + Other Testing + TPI
-- **Profit** = Profit % × Total
-- **Forge Shop Total** = Total + Profit
-- **WCI/ICC** = Forge Shop Total × 3%
-- **Rejection on RM & Conversion** = Forge Shop Total × 1%
-- **Sacrificial Forging Cost** = Total × 1%
+* Add new profit percentages in dropdown via `app.py`
+* Configure new material/HT rates in `input_data.xlsx`
+* Update formulas easily in `formulas.py`
 
-### 4. **Pricing**
-- **Unit Cost** = Cost per piece + Freight charges
-- **Price per Piece** = Unit Cost / (1 - 1%)
-- **Price per kg on Supply Wt** = Price per Piece / Net wt
-- **Price per kg** = Forge Shop Total / cut wt
+---
 
-### 5. **Annual Projections**
-- **RFQ Value per Year** = Unit cost × Customer RFQ qty per Annual
-- **RM per Year** = Net RM cost × customer RFQ qty per annual
-- **Conv per Year** = Forging Conv. Cost × customer RFQ qty per annual
-- **Scrap per Year** = Flash × customer RFQ qty per annual
-- **Profit per Year** = Profit × customer RFQ qty
-- **No of shift per year** = customer RFQ qty per annum / WHF shift MOQ
+## 📜 License
 
-## Input Data Requirements
+This project is designed for **internal manufacturing estimation** use.
 
-### DRAWING INPUT Sheet
-- Net Wt (kg)
-- Cut Wt (kg)
-- Input Wt (kg)
-- RM Rate (Rs/kg)
-- Flash Scrap Rate (%)
-- Forging Conv Rate (Rs/kg)
-- HT Rate (Rs/kg)
-- Freight Rate (Rs/kg)
-- Unit Cost (Rs)
-- Customer RFQ qty per Annual
-
-### RM COST Sheet
-- RM Grade (e.g., 4130, 4140, F316)
-- HT Process (e.g., NQT, SA, AQT)
-- RM Type (e.g., Ingot, Ingot Rolled, Ingot Forged)
-- Rate (Rs/kg)
-
-### HT COST Sheet
-- Heat Treatment Type
-- HT Process
-- Rate (Rs/kg)
-
-### CUTTING COST Sheet
-- Material Type (Carbon Steel/Alloy Steel, SS Steel/Duplex)
-- Inhouse Rate
-- Outsource Rate
-
-## Output Files
-
-- **comprehensive_output.xlsx** - Complete calculation results
-- **output_data.xlsx** - Original simple estimator output
-
-## Example Results
-
-```
-=== COMPREHENSIVE ESTIMATION RESULTS ===
-
---- Basic Calculations ---
-Yield: 0.833
-Input_wt_calculated: 3.2
-Shift_tons: 0.15
-No_of_pieces_in_one_lot: 1200
-
---- Cost Components ---
-RM_Cost: 272.0
-Flash: 25.2
-Net_RM_Cost: 246.8
-Cutting: 1.11
-Forging_Conversion_Cost: 36.0
-HT_Cost: 75.0
-MPISBGR_Cost: 90.0
-
---- Pricing ---
-Unit_Cost: 557.0
-Price_per_Piece: 562.63
-RFQ_Value_per_Year: 2,785,000.0
-```
-
-## Customization
-
-### Adding New Materials
-1. Add new material grades to the RM COST sheet
-2. Add corresponding heat treatment processes to HT COST sheet
-3. Update cutting rates in CUTTING COST sheet if needed
-
-### Modifying Default Values
-Edit the `set_default_values()` method in `comprehensive_estimator.py` to change:
-- Profit percentages
-- Rejection rates
-- Testing charges
-- Section dimensions
-- Other default parameters
-
-## Support
-
-For questions or issues:
-1. Check that all required Excel sheets are present
-2. Verify input data format matches expected structure
-3. Ensure all required parameters are provided
-
-## License
-
-This project is designed for internal manufacturing cost estimation use. 

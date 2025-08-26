@@ -1,9 +1,29 @@
 # app.py — single workbook (4 tables) reader with robust dropdowns,
 # History with inputs-first persistence + UI history controls (list/load/delete/export)
+#
 # Currency setting applies ONLY to "Unit Cost" display (symboled), everything else stays INR.
-# NOTE: Shift Adjustment Cost formula updated:
-#   Shift cost = (WHF Shift MOQ - Customer batch qty)
-#   Shift Adjustment Cost = Shift Conversion / Shift cost
+#
+# FORMULAS:
+#   Shift cost                = (WHF Shift MOQ - Customer batch qty)
+#   Shift Adjustment Cost     = Shift Conversion / Shift cost   (floor at 0 if Shift cost <= 0)
+#
+#   Pkg Cost/Piece            = Pkg Rs/Kg * Unit Cost
+#   -> This creates a loop (Pkg depends on Unit Cost and Unit Cost includes Pkg).
+#      We solve it algebraically:
+#        Let Base = per-piece cost excluding Freight and Packaging
+#        UnitCost = (Base + Freight) / (1 - PkgRsKg)
+#        PkgCost  = PkgRsKg * UnitCost
+#
+#   Notes:
+#     • If PkgRsKg is None/blank, packaging is skipped.
+#     • If PkgRsKg >= 1.0 we treat it as a raw multiplier but DO NOT feed it back into UnitCost
+#       to avoid runaway values; UnitCost = Base + Freight, PkgCost = PkgRsKg * UnitCost.
+#       (If you know PkgRsKg is a fraction, keep it <1.)
+#
+# HISTORY:
+#   • Every calculation is appended to ../data/history.csv (no de-dup).
+#   • If the CSV is open/locked (Excel), you'll see a clear error message on the page.
+
 
 import io
 import os
@@ -419,7 +439,7 @@ OUTPUT_ORDER = [
     "Freight Charge Rs/Kg",
     "Freight Charge Rs/Pcs",
 
-    # >>> NEW fields <<<
+    # NEW fields
     "Shift Conversion",
     "Shift Adjustment Cost",
 
@@ -458,7 +478,7 @@ EXPORT_COLUMNS = [
     "Rejection On RM & Conversion","No of pieces in one lots","Pkg Rs/Kg","Pkg Cost/Piece",
     "Freight Charge Rs/Kg","Freight Charge Rs/Pcs",
 
-    # >>> NEW exports <<<
+    # NEW exports
     "Shift Conversion","Shift Adjustment Cost",
 
     "Unit Cost","Currency","Price per Piece",
@@ -538,7 +558,7 @@ def read_master_book(path):
                 "Other Costs": ["othercosts","others"],
                 "Sizing": ["sizing"], "Sinking": ["sinking"], "Tooling": ["tooling"], "Samples": ["samples","sample"],
 
-                # >>> NEW column aliases <<<
+                # NEW column aliases
                 "Shift Conversion": ["shiftconversion","shift conv","shiftconversionpcs","shift conversion"],
             }
             fu_rows = _read_header_table_soft(fu_raw, fu_required, fu_optional)
@@ -716,6 +736,9 @@ def compute_from_inputs(payload):
     freight_rate_manual = _to_float(payload.get("freight_rate"))
     customer_rfq_qty = _to_float(payload.get("rfq_qty_annual"))
     customer_batch_qty = _to_float(payload.get("customer_batch_qty"))
+    if customer_batch_qty is None:
+        # Default to 0 to ensure Shift Adjustment Cost can be computed
+        customer_batch_qty = 0.0
 
     # Picks from sheets
     rm_rate = pick_rm_rate(rm_rows, rm_grade, rm_type)
@@ -847,14 +870,9 @@ def compute_from_inputs(payload):
     freight_charges = (None if (freight_rate is None or net_wt is None)
                        else round(freight_rate * net_wt, 2))
 
-    # Packaging
-    pkg_rate = pkg_rate_sheet if pkg_toggle else None
-    packaging = (None if (not pkg_toggle or pkg_rate is None or net_wt is None)
-                 else round(net_wt * pkg_rate, 2))
-
     die_factor = die_factor_sheet if die_factor_sheet is not None else 0.0
 
-    # >>> NEW: Shift Adjustment Cost (per request)
+    # NEW: Shift Adjustment Cost
     # Shift cost = (WHF Shift MOQ - Customer batch qty)
     # Shift Adjustment Cost = Shift Conversion / Shift cost
     shift_adjustment_cost = None
@@ -868,24 +886,44 @@ def compute_from_inputs(payload):
             except Exception:
                 shift_adjustment_cost = None
 
-    # Cost/Unit/Price (INR)
-    cost_per_piece = None
+    # ---------------- Packaging (NEW formula) & Unit Cost (algebraic solution) ----------------
+    # Base (per-piece) excluding Freight and Packaging:
+    base_core = None
     if forge_shop_total is not None:
-        cost_per_piece = round(
-            forge_shop_total
+        base_core = round(
+            (forge_shop_total or 0)
             + (die_factor or 0)
             + (wci_icc or 0)
             + (rejection_rm_conv or 0)
             + (sacrificial_cost or 0)
             + (testing or 0)
-            + (packaging or 0)
             + (ndt_cost or 0)
-            + (shift_adjustment_cost or 0),   # included
+            + (shift_adjustment_cost or 0),
             2
         )
 
-    unit_cost_inr = (None if (cost_per_piece is None or freight_charges is None)
-                     else round(cost_per_piece + freight_charges, 2))
+    unit_cost_inr = None
+    packaging = None
+    pkg_rate = pkg_rate_sheet if pkg_toggle else None
+
+    if base_core is not None and freight_charges is not None:
+        if pkg_toggle and (pkg_rate is not None):
+            try:
+                if 0 <= float(pkg_rate) < 1.0:
+                    # algebraic solution
+                    unit_cost_inr = round((base_core + freight_charges) / (1.0 - float(pkg_rate)), 2)
+                    packaging = round(float(pkg_rate) * unit_cost_inr, 2)
+                else:
+                    # guard heavy rates: no feedback
+                    unit_cost_inr = round(base_core + freight_charges, 2)
+                    packaging = round(float(pkg_rate) * unit_cost_inr, 2)
+            except Exception:
+                unit_cost_inr = round(base_core + freight_charges, 2)
+                packaging = None
+        else:
+            unit_cost_inr = round(base_core + freight_charges, 2)
+            packaging = None
+    # ------------------------------------------------------------------------------------------
 
     # Unit Cost: show in selected currency with symbol, ONLY this field
     unit_cost_disp = _fmt_money(_convert_from_inr(unit_cost_inr, currency), currency) if unit_cost_inr is not None else ""
@@ -994,24 +1032,25 @@ def compute_from_inputs(payload):
             "RM Rate Rs/Kg","HT Rate (Rs/kg)","Flash Scrap Rt. Rs/Kg",
             "Currency","Forging Unit","Job Complexity","Profit /WCI/ICC %",
             "Freight Charge Rs/Kg","CUSTOMER RFQ Qty / Annual","Customer batch qty","Package?",
-            "Shift Conversion","WHF Shift MOQ"
+            "Shift Conversion","WHF Shift MOQ","Pkg Rs/Kg"
         ]:
             if k == "Package?":
                 print(f"Package?: {'Yes' if (payload.get('pkg_toggle','yes')=='yes') else 'No'}")
             else:
                 print(f"{k}: {results.get(k)}")
         print("\n--- Key Totals ---")
-        for k in ["Total","Unit Cost","Price per Piece","RFQ Value / Year","Shift Adjustment Cost"]:
+        for k in ["Total","Unit Cost","Price per Piece","RFQ Value / Year","Shift Adjustment Cost","Pkg Cost/Piece"]:
             print(f"{k}: {results.get(k)}")
+        print(f"\nHistory path: {HISTORY_CSV}")
     logs = buf.getvalue()
 
     return results, logs, OUTPUT_ORDER
 
 # -----------------------------------------------------------------------------
-# History persistence (inputs first) with de-dup
+# History persistence (inputs first), ALWAYS append
 # -----------------------------------------------------------------------------
 def _expected_history_header():
-    # include a hidden "sig" column to suppress duplicates, and an "id"
+    # keep a 'sig' column for compatibility, but we no longer de-dup by signature
     input_cols = [f"input::{k}" for k in INPUT_KEYS]
     return ["id", "timestamp", "sig"] + input_cols + OUTPUT_ORDER
 
@@ -1032,6 +1071,7 @@ def _ensure_history_header():
         header = []
 
     if header != expected:
+        # keep old file (don't destroy history), start a fresh one
         backup = os.path.join(DATA_DIR, f"history_legacy_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv")
         try:
             shutil.move(HISTORY_CSV, backup)
@@ -1040,38 +1080,14 @@ def _ensure_history_header():
         with open(HISTORY_CSV, "w", newline="", encoding="utf-8") as f:
             csv.writer(f).writerow(expected)
 
-def _build_signature(payload: dict, results: dict, output_order: list) -> str:
-    data = {
-        "payload": {k: payload.get(k, "") for k in INPUT_KEYS},
-        "results": {k: results.get(k, "") for k in output_order},
-    }
-    try:
-        return json.dumps(data, sort_keys=True, separators=(",", ":"))
-    except Exception:
-        return str(data)
-
-def _last_sig():
-    try:
-        df = pd.read_csv(HISTORY_CSV, usecols=["sig"])
-        if df.empty:
-            return None
-        return df.iloc[-1]["sig"]
-    except Exception:
-        return None
-
 def append_history(payload: dict, results: dict, output_order: list):
     _ensure_history_header()
     fieldnames = _expected_history_header()
 
-    sig = _build_signature(payload, results, output_order)
-    if _last_sig() == sig:
-        # identical to last write; skip duplicate
-        return
-
     row = {
         "id": str(uuid.uuid4()),
         "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        "sig": sig,
+        "sig": str(uuid.uuid4()),  # write a random signature; no de-dup
     }
 
     for k in INPUT_KEYS:
@@ -1080,9 +1096,13 @@ def append_history(payload: dict, results: dict, output_order: list):
     for k in output_order:
         row[k] = results.get(k, "")
 
-    with open(HISTORY_CSV, "a", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=fieldnames)
-        writer.writerow(row)
+    try:
+        with open(HISTORY_CSV, "a", newline="", encoding="utf-8") as f:
+            writer = csv.DictWriter(f, fieldnames=fieldnames)
+            writer.writerow(row)
+    except Exception as e:
+        # bubble the problem so page shows it
+        raise RuntimeError(f"Failed writing history at {HISTORY_CSV}: {e}")
 
 # -----------------------------------------------------------------------------
 # Helpers: export DataFrame with your column list (drop inputs/hidden cols)
@@ -1147,10 +1167,11 @@ def page_index():
                 append_history(payload, result, ordered_keys)
                 lookup_messages.append("Saved to data/history.csv. Use the History panel to manage entries.")
             except Exception as he:
-                lookup_messages.append(f"History save warning: {he}")
+                lookup_messages.append(f"History save error: {he}")
 
             mp = resolve_master_path()
             lookup_messages.append(f"Using master workbook: {mp}")
+            lookup_messages.append(f"History path: {HISTORY_CSV}")
             if result.get("RM Rate Rs/Kg") not in ("", None):
                 lookup_messages.append(f"RM Rate → {payload.get('rm_grade')} / {payload.get('rm_type')}: {result['RM Rate Rs/Kg']}")
             if result.get("HT Rate (Rs/kg)") not in ("", None):
@@ -1165,6 +1186,8 @@ def page_index():
                 lookup_messages.append(f"Cutting Rate (per Kg): {result['Cutting Rs/Kg']}")
             if result.get("Shift Adjustment Cost") not in ("", None):
                 lookup_messages.append(f"Shift Adjustment Cost: {result['Shift Adjustment Cost']}")
+            if result.get("Pkg Cost/Piece") not in ("", None):
+                lookup_messages.append(f"Pkg Cost/Piece (Pkg Rs/Kg × Unit Cost): {result['Pkg Cost/Piece']}")
         except Exception as e:
             lookup_messages.append(f"Error: {e}")
 
@@ -1196,8 +1219,8 @@ def api_calc():
 
     try:
         append_history(payload, results, ordered_keys)
-    except Exception:
-        pass
+    except Exception as e:
+        return jsonify({"ok": False, "error": f"{e}"}), 500
 
     return jsonify({"ok": True, "logs": logs, "results": results, "order": ordered_keys})
 
