@@ -7,18 +7,18 @@
 #   Shift cost                = (WHF Shift MOQ - Customer batch qty)
 #   Shift Adjustment Cost     = Shift Conversion / Shift cost   (floor at 0 if Shift cost <= 0)
 #
-#   Pkg Cost/Piece            = Pkg Rs/Kg * Unit Cost
-#   -> This creates a loop (Pkg depends on Unit Cost and Unit Cost includes Pkg).
+#   Package Cost per Piece    = Package Rate * Unit Cost
+#   -> This creates a loop (Package depends on Unit Cost and Unit Cost includes Package).
 #      We solve it algebraically:
 #        Let Base = per-piece cost excluding Freight and Packaging
-#        UnitCost = (Base + Freight) / (1 - PkgRsKg)
-#        PkgCost  = PkgRsKg * UnitCost
+#        UnitCost = (Base + Freight) / (1 - PackageRate)
+#        PackageCost  = PackageRate * UnitCost
 #
 #   Notes:
-#     • If PkgRsKg is None/blank, packaging is skipped.
-#     • If PkgRsKg >= 1.0 we treat it as a raw multiplier but DO NOT feed it back into UnitCost
-#       to avoid runaway values; UnitCost = Base + Freight, PkgCost = PkgRsKg * UnitCost.
-#       (If you know PkgRsKg is a fraction, keep it <1.)
+#     • If PackageRate is None/blank, packaging is skipped.
+#     • If PackageRate >= 1.0 we treat it as a raw multiplier but DO NOT feed it back into UnitCost
+#       to avoid runaway values; UnitCost = Base + Freight, PackageCost = PackageRate * UnitCost.
+#       (If you know PackageRate is a fraction, keep it <1.)
 #
 # HISTORY:
 #   • Every calculation is appended to ../data/history.csv (no de-dup).
@@ -397,63 +397,63 @@ OUTPUT_ORDER = [
     "Part Description",
     "Category",
     "CUSTOMER RFQ Qty / Annual",
-    "Annual Tons",
-    "Customer batch qty",
-    "Batch qty. Wt.",
-    "WHF Shift MOQ",
+    "Annual Tons ( Tons )",
+    "Customer Batch Qty ( Pcs )",
+    "Batch Qty. Weight ( Kg )",
+    "WHF Shift MOQ ( Pcs )",
     "Job Complexity",
-    "Net Weight",
+    "Net Weight ( Kg )",
     "Yield",
-    "Cut Weight Kg",
-    "Input Weight Kg",
+    "Cut Weight ( Kg )",
+    "Input Weight ( Kg )",
     "Section",
-    "RM Grade",
-    "RM Type",
-    "RM Rate Rs/Kg",
-    "RM Cost",
-    "Flash Scrap Rt. Rs/Kg",
-    "Flash Rs/Pcs",
-    "Net RM Cost",
-    "Cutting Rs/Kg",
-    "Cutting Rs/Pcs",
+    "Raw Material Grade",
+    "Raw Material Type",
+    "Raw Material Rate (Rs/Kg )",
+    "Raw Material Cost ( Rs/Pcs )",
+    "Flash Scrap Rate (Rs/Kg )",
+    "Flash Cost ( Rs/Pcs )",
+    "Net Raw Material Cost ( Rs/Pcs )",
+    "Cutting Rate (Rs/Kg )",
+    "Cutting Cost ( Rs/Pcs )",
     "Forging Unit",
-    "Forging Conversion Rs/Kg",
-    "Forging Conversion Cost",
-    "Cycle time, secs",
-    "Shift Tons",
-    "HT Process",
-    "HT Rate (Rs/kg)",
-    "HT Cost",
-    "MPI/SB/GR Rate Rs/Kg",
-    "MPI/SB/GR Rs/Pcs",
-    "Total",
+    "Forging Conversion Rate (Rs/Kg )",
+    "Forging Conversion Cost ( Rs/Pcs )",
+    "Cycle Time ( secs )",
+    "Shift Output ( Tons )",
+    "Heat Treatment Process",
+    "Heat Treatment Rate (Rs/Kg )",
+    "Heat Treatment Cost ( Rs/Pcs )",
+    "MPI/SB/GR Rate (Rs/Kg )",
+    "MPI/SB/GR Cost ( Rs/Pcs )",
+    "Total ( Rs/Pcs )",
     "Profit /WCI/ICC %",
-    "Profit (on Total)",
-    "Forge shop Total",
-    "Die Factor",
-    "WCI / ICC",
-    "Rejection On RM & Conversion",
-    "No of pieces in one lots",
-    "Pkg Rs/Kg",
-    "Pkg Cost/Piece",
-    "Freight Charge Rs/Kg",
-    "Freight Charge Rs/Pcs",
+    "Profit on Total ( Rs/Pcs )",
+    "Forge Shop Total ( Rs/Pcs )",
+    "Die Factor ( Rs/Pcs )",
+    "WCI / ICC ( Rs/Pcs )",
+    "Rejection on Raw Material & Conversion ( Rs/Pcs )",
+    "Pieces per Lot ( Pcs )",
+    "Package Rate (Rs/Kg )",
+    "Package Cost per Piece ( Rs/Pcs )",
+    "Freight Charge (Rs/Kg )",
+    "Freight Charge ( Rs/Pcs )",
 
     # NEW fields
-    "Shift Conversion",
-    "Shift Adjustment Cost",
+    "Shift Conversion ( Rs )",
+    "Shift Adjustment Cost ( Rs/Pcs )",
 
-    "Unit Cost",
+    "Unit Cost",  # symbolized in chosen currency
     "Currency",
-    "Price per Piece",
-    "RFQ Value / Year",
-    "RM / Year",
-    "Conversion / Year",
-    "Scrap / Year",
-    "Heat Treatment / Year",
-    "Profit / Year",
-    "Forging Development Cost",
-    "Gross Profit",
+    "Price per Piece ( Rs/Pcs )",
+    "RFQ Value per Year ( Rs )",
+    "Raw Material per Year ( Rs )",
+    "Conversion per Year ( Rs )",
+    "Scrap per Year ( Rs )",
+    "Heat Treatment per Year ( Rs )",
+    "Profit per Year ( Rs )",
+    "Forging Development Cost ( Rs )",
+    "Gross Profit ( Rs/Pcs )",
 ]
 
 # Input keys we want to persist (raw payload names)
@@ -469,21 +469,21 @@ INPUT_KEYS = [
 EXPORT_COLUMNS = [
     "timestamp",
     "Customer name","Part Number","Drawing Number","Part Description","Category",
-    "CUSTOMER RFQ Qty / Annual","Annual Tons","Customer batch qty","Batch qty. Wt.","WHF Shift MOQ",
-    "Job Complexity","Net Weight","Yield","Cut Weight Kg","Input Weight Kg",
-    "RM Grade","RM Type","RM Rate Rs/Kg","RM Cost","Flash Scrap Rt. Rs/Kg","Flash Rs/Pcs","Net RM Cost",
-    "Cutting Rs/Kg","Cutting Rs/Pcs","Forging Unit","Forging Conversion Rs/Kg","Forging Conversion Cost",
-    "Cycle time, secs","Shift Tons","HT Process","HT Rate (Rs/kg)","HT Cost","MPI/SB/GR Rate Rs/Kg",
-    "MPI/SB/GR Rs/Pcs","Total","Profit /WCI/ICC %","Profit (on Total)","Forge shop Total","Die Factor",
-    "Rejection On RM & Conversion","No of pieces in one lots","Pkg Rs/Kg","Pkg Cost/Piece",
-    "Freight Charge Rs/Kg","Freight Charge Rs/Pcs",
+    "CUSTOMER RFQ Qty / Annual","Annual Tons ( Tons )","Customer Batch Qty ( Pcs )","Batch Qty. Weight ( Kg )","WHF Shift MOQ ( Pcs )",
+    "Job Complexity","Net Weight ( Kg )","Yield","Cut Weight ( Kg )","Input Weight ( Kg )",
+    "Raw Material Grade","Raw Material Type","Raw Material Rate (Rs/Kg )","Raw Material Cost ( Rs/Pcs )","Flash Scrap Rate (Rs/Kg )","Flash Cost ( Rs/Pcs )","Net Raw Material Cost ( Rs/Pcs )",
+    "Cutting Rate (Rs/Kg )","Cutting Cost ( Rs/Pcs )","Forging Unit","Forging Conversion Rate (Rs/Kg )","Forging Conversion Cost ( Rs/Pcs )",
+    "Cycle Time ( secs )","Shift Output ( Tons )","Heat Treatment Process","Heat Treatment Rate (Rs/Kg )","Heat Treatment Cost ( Rs/Pcs )","MPI/SB/GR Rate (Rs/Kg )",
+    "MPI/SB/GR Cost ( Rs/Pcs )","Total ( Rs/Pcs )","Profit /WCI/ICC %","Profit on Total ( Rs/Pcs )","Forge Shop Total ( Rs/Pcs )","Die Factor ( Rs/Pcs )",
+    "Rejection on Raw Material & Conversion ( Rs/Pcs )","Pieces per Lot ( Pcs )","Package Rate (Rs/Kg )","Package Cost per Piece ( Rs/Pcs )",
+    "Freight Charge (Rs/Kg )","Freight Charge ( Rs/Pcs )",
 
     # NEW exports
-    "Shift Conversion","Shift Adjustment Cost",
+    "Shift Conversion ( Rs )","Shift Adjustment Cost ( Rs/Pcs )",
 
-    "Unit Cost","Currency","Price per Piece",
-    "RFQ Value / Year","RM / Year","Conversion / Year","Scrap / Year","Heat Treatment / Year",
-    "Profit / Year","Forging Development Cost","Gross Profit"
+    "Unit Cost","Currency","Price per Piece ( Rs/Pcs )",
+    "RFQ Value per Year ( Rs )","Raw Material per Year ( Rs )","Conversion per Year ( Rs )","Scrap per Year ( Rs )","Heat Treatment per Year ( Rs )",
+    "Profit per Year ( Rs )","Forging Development Cost ( Rs )","Gross Profit ( Rs/Pcs )"
 ]
 
 # -----------------------------------------------------------------------------
@@ -963,63 +963,63 @@ def compute_from_inputs(payload):
         "Part Description": B(part_description),
         "Category": B(category),
         "CUSTOMER RFQ Qty / Annual": B(customer_rfq_qty),
-        "Annual Tons": B(annual_tons),
-        "Customer batch qty": B(customer_batch_qty),
-        "Batch qty. Wt.": B(batch_qty_weight),
-        "WHF Shift MOQ": B(whf_shift_moq),
+        "Annual Tons ( Tons )": B(annual_tons),
+        "Customer Batch Qty ( Pcs )": B(customer_batch_qty),
+        "Batch Qty. Weight ( Kg )": B(batch_qty_weight),
+        "WHF Shift MOQ ( Pcs )": B(whf_shift_moq),
         "Job Complexity": B(job_complexity),
-        "Net Weight": B(net_wt),
+        "Net Weight ( Kg )": B(net_wt),
         "Yield": B(yield_decimal),
-        "Cut Weight Kg": B(cut_wt),
-        "Input Weight Kg": B(input_wt),
+        "Cut Weight ( Kg )": B(cut_wt),
+        "Input Weight ( Kg )": B(input_wt),
         "Section": B(section),
-        "RM Grade": B(rm_grade),
-        "RM Type": B(rm_type),
-        "RM Rate Rs/Kg": B(rm_rate),
-        "RM Cost": B(rm_cost_val),
-        "Flash Scrap Rt. Rs/Kg": B(flash_scrap_rate_rs),
-        "Flash Rs/Pcs": B(flash_cost),
-        "Net RM Cost": B(net_rm_cost),
-        "Cutting Rs/Kg": B(cutting_rate),
-        "Cutting Rs/Pcs": B(cutting),
+        "Raw Material Grade": B(rm_grade),
+        "Raw Material Type": B(rm_type),
+        "Raw Material Rate (Rs/Kg )": B(rm_rate),
+        "Raw Material Cost ( Rs/Pcs )": B(rm_cost_val),
+        "Flash Scrap Rate (Rs/Kg )": B(flash_scrap_rate_rs),
+        "Flash Cost ( Rs/Pcs )": B(flash_cost),
+        "Net Raw Material Cost ( Rs/Pcs )": B(net_rm_cost),
+        "Cutting Rate (Rs/Kg )": B(cutting_rate),
+        "Cutting Cost ( Rs/Pcs )": B(cutting),
         "Forging Unit": B(forging_unit),
-        "Forging Conversion Rs/Kg": B(conv_rate),
-        "Forging Conversion Cost": B(forging_conv_cost),
-        "Cycle time, secs": B(cycle_time),
-        "Shift Tons": B(shift_tons),
-        "HT Process": B(ht_process),
-        "HT Rate (Rs/kg)": B(ht_rate),
-        "HT Cost": B(ht_cost_val),
-        "MPI/SB/GR Rate Rs/Kg": B(mpisbgr_rate),
-        "MPI/SB/GR Rs/Pcs": B(mpisbgr_cost),
-        "Total": B(total_cost),
+        "Forging Conversion Rate (Rs/Kg )": B(conv_rate),
+        "Forging Conversion Cost ( Rs/Pcs )": B(forging_conv_cost),
+        "Cycle Time ( secs )": B(cycle_time),
+        "Shift Output ( Tons )": B(shift_tons),
+        "Heat Treatment Process": B(ht_process),
+        "Heat Treatment Rate (Rs/Kg )": B(ht_rate),
+        "Heat Treatment Cost ( Rs/Pcs )": B(ht_cost_val),
+        "MPI/SB/GR Rate (Rs/Kg )": B(mpisbgr_rate),
+        "MPI/SB/GR Cost ( Rs/Pcs )": B(mpisbgr_cost),
+        "Total ( Rs/Pcs )": B(total_cost),
         "Profit /WCI/ICC %": B(profit_percent_used),
-        "Profit (on Total)": B(profit),
-        "Forge shop Total": B(forge_shop_total),
-        "Die Factor": B(die_factor),
-        "WCI / ICC": B(wci_icc),
-        "Rejection On RM & Conversion": B(rejection_rm_conv),
-        "No of pieces in one lots": B(pieces_per_lot),
-        "Pkg Rs/Kg": B(None if not pkg_toggle else (pkg_rate or None)),
-        "Pkg Cost/Piece": B(None if not pkg_toggle else (packaging or None)),
-        "Freight Charge Rs/Kg": B(freight_rate),
-        "Freight Charge Rs/Pcs": B(freight_charges),
+        "Profit on Total ( Rs/Pcs )": B(profit),
+        "Forge Shop Total ( Rs/Pcs )": B(forge_shop_total),
+        "Die Factor ( Rs/Pcs )": B(die_factor),
+        "WCI / ICC ( Rs/Pcs )": B(wci_icc),
+        "Rejection on Raw Material & Conversion ( Rs/Pcs )": B(rejection_rm_conv),
+        "Pieces per Lot ( Pcs )": B(pieces_per_lot),
+        "Package Rate (Rs/Kg )": B(None if not pkg_toggle else (pkg_rate or None)),
+        "Package Cost per Piece ( Rs/Pcs )": B(None if not pkg_toggle else (packaging or None)),
+        "Freight Charge (Rs/Kg )": B(freight_rate),
+        "Freight Charge ( Rs/Pcs )": B(freight_charges),
 
         # NEW
-        "Shift Conversion": B(shift_conversion),
-        "Shift Adjustment Cost": B(shift_adjustment_cost),
+        "Shift Conversion ( Rs )": B(shift_conversion),
+        "Shift Adjustment Cost ( Rs/Pcs )": B(shift_adjustment_cost),
 
         "Unit Cost": B(unit_cost_disp),  # ONLY value with currency conversion + symbol
         "Currency": B(currency),
-        "Price per Piece": B(price_per_piece_selected),
-        "RFQ Value / Year": B(rfq_val_year),
-        "RM / Year": B(rm_year),
-        "Conversion / Year": B(conv_year),
-        "Scrap / Year": B(scrap_year),
-        "Heat Treatment / Year": B(ht_year),
-        "Profit / Year": B(profit_year),
-        "Forging Development Cost": B(forging_development_cost),
-        "Gross Profit": B(gross_profit),
+        "Price per Piece ( Rs/Pcs )": B(price_per_piece_selected),
+        "RFQ Value per Year ( Rs )": B(rfq_val_year),
+        "Raw Material per Year ( Rs )": B(rm_year),
+        "Conversion per Year ( Rs )": B(conv_year),
+        "Scrap per Year ( Rs )": B(scrap_year),
+        "Heat Treatment per Year ( Rs )": B(ht_year),
+        "Profit per Year ( Rs )": B(profit_year),
+        "Forging Development Cost ( Rs )": B(forging_development_cost),
+        "Gross Profit ( Rs/Pcs )": B(gross_profit),
     }
 
     # Terminal log
@@ -1028,18 +1028,18 @@ def compute_from_inputs(payload):
         print("=== INPUT SUMMARY ===")
         for k in [
             "Customer name","Part Number","Drawing Number","Part Description","Category",
-            "Net Weight","Cut Weight Kg","Section","RM Grade","RM Type","HT Process",
-            "RM Rate Rs/Kg","HT Rate (Rs/kg)","Flash Scrap Rt. Rs/Kg",
+            "Net Weight ( Kg )","Cut Weight ( Kg )","Section","Raw Material Grade","Raw Material Type","Heat Treatment Process",
+            "Raw Material Rate (Rs/Kg )","Heat Treatment Rate (Rs/Kg )","Flash Scrap Rate (Rs/Kg )",
             "Currency","Forging Unit","Job Complexity","Profit /WCI/ICC %",
-            "Freight Charge Rs/Kg","CUSTOMER RFQ Qty / Annual","Customer batch qty","Package?",
-            "Shift Conversion","WHF Shift MOQ","Pkg Rs/Kg"
+            "Freight Charge (Rs/Kg )","CUSTOMER RFQ Qty / Annual","Customer Batch Qty ( Pcs )","Package?",
+            "Shift Conversion ( Rs )","WHF Shift MOQ ( Pcs )","Package Rate (Rs/Kg )"
         ]:
             if k == "Package?":
                 print(f"Package?: {'Yes' if (payload.get('pkg_toggle','yes')=='yes') else 'No'}")
             else:
                 print(f"{k}: {results.get(k)}")
         print("\n--- Key Totals ---")
-        for k in ["Total","Unit Cost","Price per Piece","RFQ Value / Year","Shift Adjustment Cost","Pkg Cost/Piece"]:
+        for k in ["Total ( Rs/Pcs )","Unit Cost","Price per Piece ( Rs/Pcs )","RFQ Value per Year ( Rs )","Shift Adjustment Cost ( Rs/Pcs )","Package Cost per Piece ( Rs/Pcs )"]:
             print(f"{k}: {results.get(k)}")
         print(f"\nHistory path: {HISTORY_CSV}")
     logs = buf.getvalue()
@@ -1172,22 +1172,22 @@ def page_index():
             mp = resolve_master_path()
             lookup_messages.append(f"Using master workbook: {mp}")
             lookup_messages.append(f"History path: {HISTORY_CSV}")
-            if result.get("RM Rate Rs/Kg") not in ("", None):
-                lookup_messages.append(f"RM Rate → {payload.get('rm_grade')} / {payload.get('rm_type')}: {result['RM Rate Rs/Kg']}")
-            if result.get("HT Rate (Rs/kg)") not in ("", None):
-                lookup_messages.append(f"HT Rate → {payload.get('rm_grade')} / {payload.get('ht_process')}: {result['HT Rate (Rs/kg)']}")
-            if result.get("Flash Scrap Rt. Rs/Kg") not in ("", None):
-                lookup_messages.append(f"Flash/Scrap Rate: {result['Flash Scrap Rt. Rs/Kg']}")
+            if result.get("Raw Material Rate (Rs/Kg )") not in ("", None):
+                lookup_messages.append(f"Raw Material Rate → {payload.get('rm_grade')} / {payload.get('rm_type')}: {result['Raw Material Rate (Rs/Kg )']}")
+            if result.get("Heat Treatment Rate (Rs/Kg )") not in ("", None):
+                lookup_messages.append(f"Heat Treatment Rate → {payload.get('rm_grade')} / {payload.get('ht_process')}: {result['Heat Treatment Rate (Rs/Kg )']}")
+            if result.get("Flash Scrap Rate (Rs/Kg )") not in ("", None):
+                lookup_messages.append(f"Flash/Scrap Rate: {result['Flash Scrap Rate (Rs/Kg )']}")
             if request.form.get("profit_percent"):
                 lookup_messages.append(f"Profit /WCI/ICC % used (decimal): {result.get('Profit /WCI/ICC %')}")
-            if result.get("Freight Charge Rs/Kg") not in ("", None):
-                lookup_messages.append(f"Freight Rate: {result['Freight Charge Rs/Kg']}")
-            if result.get("Cutting Rs/Kg") not in ("", None):
-                lookup_messages.append(f"Cutting Rate (per Kg): {result['Cutting Rs/Kg']}")
-            if result.get("Shift Adjustment Cost") not in ("", None):
-                lookup_messages.append(f"Shift Adjustment Cost: {result['Shift Adjustment Cost']}")
-            if result.get("Pkg Cost/Piece") not in ("", None):
-                lookup_messages.append(f"Pkg Cost/Piece (Pkg Rs/Kg × Unit Cost): {result['Pkg Cost/Piece']}")
+            if result.get("Freight Charge (Rs/Kg )") not in ("", None):
+                lookup_messages.append(f"Freight Rate: {result['Freight Charge (Rs/Kg )']}")
+            if result.get("Cutting Rate (Rs/Kg )") not in ("", None):
+                lookup_messages.append(f"Cutting Rate (per Kg): {result['Cutting Rate (Rs/Kg )']}")
+            if result.get("Shift Adjustment Cost ( Rs/Pcs )") not in ("", None):
+                lookup_messages.append(f"Shift Adjustment Cost: {result['Shift Adjustment Cost ( Rs/Pcs )']}")
+            if result.get("Package Cost per Piece ( Rs/Pcs )") not in ("", None):
+                lookup_messages.append(f"Package Cost/Piece (Rate × Unit Cost): {result['Package Cost per Piece ( Rs/Pcs )']}")
         except Exception as e:
             lookup_messages.append(f"Error: {e}")
 

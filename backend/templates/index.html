@@ -109,7 +109,7 @@
             <legend>Process Inputs</legend>
             <div class="grid two">
               <div class="field">
-                <label>Net Weight (kg)</label>
+                <label>Net Weight ( Kg )</label>
                 <input id="net_wt" name="net_wt" type="number" step="0.001" placeholder="e.g. 10" value="{{ request.form.get('net_wt','') }}" required>
               </div>
 
@@ -142,7 +142,7 @@
               </div>
 
               <div class="field">
-                <label>RM Grade</label>
+                <label>Raw Material Grade</label>
                 <select id="rm_grade" name="rm_grade" required>
                   {% for g in rm_grades %}
                     <option value="{{ g }}" {% if request.form.get('rm_grade') == g %}selected{% endif %}>{{ g }}</option>
@@ -151,7 +151,7 @@
               </div>
 
               <div class="field">
-                <label>RM Type</label>
+                <label>Raw Material Type</label>
                 <select id="rm_type" name="rm_type" required>
                   {% for t in rm_types %}
                     <option value="{{ t }}" {% if request.form.get('rm_type') == t %}selected{% endif %}>{{ t }}</option>
@@ -160,7 +160,7 @@
               </div>
 
               <div class="field">
-                <label>HT Process (Auto if left blank)</label>
+                <label>Heat Treatment Process (Auto if left blank)</label>
                 <select id="ht_process" name="ht_process">
                   <option value="" {% if not request.form.get('ht_process') %}selected{% endif %}>Auto</option>
                   {% for h in ht_processes %}
@@ -186,16 +186,16 @@
             <legend>Commercial</legend>
             <div class="grid two">
               <div class="field">
-                <label>Freight Rate (per kg)</label>
+                <label>Freight Charge (Rs/Kg )</label>
                 <input id="freight_rate" name="freight_rate" type="number" step="0.01" placeholder="e.g. 40" value="{{ request.form.get('freight_rate','') }}">
                 <div class="small muted">Base rate is assumed in INR; output shows selected currency for Unit Cost.</div>
               </div>
               <div class="field">
-                <label>Customer RFQ qty (Annual)</label>
+                <label>CUSTOMER RFQ Qty / Annual</label>
                 <input id="rfq_qty_annual" name="rfq_qty_annual" type="number" step="1" placeholder="e.g. 6000" value="{{ request.form.get('rfq_qty_annual','') }}">
               </div>
               <div class="field">
-                <label>Customer Batch Quantity</label>
+                <label>Customer Batch Qty ( Pcs )</label>
                 <input id="customer_batch_qty" name="customer_batch_qty" type="number" step="1" placeholder="e.g. 500" value="{{ request.form.get('customer_batch_qty','') }}">
               </div>
               <div class="field">
