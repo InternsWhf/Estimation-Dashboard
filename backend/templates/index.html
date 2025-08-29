@@ -1,56 +1,27 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ESTIMATION DASHBOARD</title>
+
+  <!-- Theme JS first to reduce flash -->
+  <script src="{{ url_for('static', filename='theme.js') }}"></script>
+
   <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+
   <style>
+    /* Minor inline tweaks that piggyback on CSS vars */
     .brand-title {
       font-weight: 800; letter-spacing:.06em;
-      background: linear-gradient(90deg,#7bd0ff 0%,#7b8bff 50%,#d19bff 100%);
+      background: linear-gradient(90deg,var(--accent-1) 0%,var(--accent-2) 50%,var(--accent-3) 100%);
       -webkit-background-clip:text; background-clip:text; color:transparent;
       text-transform: uppercase; margin:0;
     }
-    .muted { opacity:.75 }
-    .table-scroll{ max-height: calc(100vh - 260px); overflow:auto }
+    .muted { opacity:.85 }
+    .table-scroll{ max-height: none; overflow: visible }
     .kv.kv-left th, .kv.kv-left td { text-align:left; }
-
-    .results-actions{
-      display:flex; gap:.5rem; align-items:center; justify-content:flex-end;
-      margin-bottom:.5rem; flex-wrap:wrap;
-    }
-    .results-actions .btn{
-      padding:.5rem .75rem; border-radius:.5rem; border:1px solid var(--border, #2a2a2a);
-      background:var(--surface-2, #1c1c1c); color:var(--text, #e6e6e6);
-      cursor:pointer; font-size:.9rem;
-    }
-    .results-actions .btn:hover{ filter:brightness(1.1); }
-    .results-actions a.btn{ text-decoration:none; display:inline-block }
-
-    .settings-toggle{
-      margin-left:auto; border:1px solid var(--border, #2a2a2a);
-      background:var(--surface-2,#1c1c1c); color:var(--text,#e6e6e6);
-      border-radius:.5rem; padding:.4rem .6rem; cursor:pointer;
-    }
-    .settings-toggle:hover{ filter:brightness(1.1); }
-
-    .settings-panel{
-      position:fixed; right:1rem; top:4.5rem; width:min(520px, calc(100vw - 2rem));
-      max-height:calc(100vh - 6rem); overflow:auto; z-index:20; display:none;
-    }
-    .settings-panel.open{ display:block; }
-    .settings-grid{ display:grid; grid-template-columns: 1fr 1fr; gap:.75rem; }
-    .settings-grid .field{ display:flex; flex-direction:column; gap:.25rem; }
-    .small { font-size:.85rem; opacity:.8 }
-    .separator { height:1px; background:var(--border,#2a2a2a); margin:1rem 0; }
-
-    /* History table */
-    .hist-actions { display:flex; gap:.5rem; margin-bottom:.5rem; flex-wrap:wrap; align-items:center }
-    #historyTable { width:100%; border-collapse:separate; border-spacing:0; }
-    #historyTable th, #historyTable td { padding:.5rem .6rem; border-bottom:1px solid var(--border,#2a2a2a); }
-    #historyTable th { position:sticky; top:0; background:var(--surface-1,#141414); z-index:1; }
-    .chip { padding:.2rem .45rem; border:1px solid var(--border,#2a2a2a); border-radius:.45rem; font-size:.8rem; }
+    .chip { padding:.2rem .45rem; border:1px solid var(--border); border-radius:.45rem; font-size:.8rem; }
   </style>
 </head>
 <body>
@@ -59,19 +30,36 @@
     <!-- Top bar -->
     <header class="topbar">
       <h1 class="brand-title">ESTIMATION DASHBOARD</h1>
-      <div class="company">
-        <img src="{{ url_for('static', filename='assets/download.jpg') }}" alt="Company Logo" class="company-logo">
-        <div class="company-name">WESTERN HEAT AND FORGE PVT LTD</div>
+
+      <div class="right-top">
+        <div class="company">
+          <img src="{{ url_for('static', filename='assets/download.jpg') }}" alt="Company Logo" class="company-logo">
+          <div class="company-name">WESTERN HEAT AND FORGE PVT LTD</div>
+        </div>
+
+        <!-- Theme toggle -->
+        <label class="theme-switch" title="Toggle light / dark">
+          <input id="theme-toggle" type="checkbox" aria-label="Toggle dark mode">
+          <span class="switch-ui">
+            <span class="icon sun">☀️</span>
+            <span class="icon moon">🌙</span>
+          </span>
+          <span class="switch-text">Theme</span>
+        </label>
+
+        <button id="settingsBtn" class="settings-toggle" type="button" aria-expanded="false" aria-controls="settingsPanel" title="Settings">⚙️</button>
       </div>
-      <button id="settingsBtn" class="settings-toggle" type="button" aria-expanded="false" aria-controls="settingsPanel" title="Settings">⚙️</button>
     </header>
 
     <div class="layout">
 
       <!-- INPUTS -->
       <div class="left-col">
-        <form id="estimationForm" method="POST" class="card">
-          <h2 class="section-title">Input Data</h2>
+        <form id="estimationForm" method="POST" class="card input-card">
+          <div class="card-head input-head">
+            <span class="badge badge-input">INPUTS</span>
+            <h2 class="section-title">Input Data</h2>
+          </div>
 
           <!-- Section 1: Customer & Part -->
           <fieldset class="fieldset">
@@ -215,8 +203,11 @@
         </form>
 
         {% if lookup_messages and lookup_messages|length %}
-        <div class="card">
-          <h3>Auto Lookups</h3>
+        <div class="card input-card">
+          <div class="card-head input-head">
+            <span class="badge badge-input">INPUTS</span>
+            <h3>Auto Lookups</h3>
+          </div>
           <ul class="lookups">
             {% for m in lookup_messages %}
               <li>{{ m }}</li>
@@ -230,8 +221,11 @@
       <div class="right-col">
 
         <!-- RESULTS -->
-        <div class="card">
-          <h3>Results</h3>
+        <div class="card output-card">
+          <div class="card-head output-head">
+            <span class="badge badge-output">OUTPUTS</span>
+            <h3>Results</h3>
+          </div>
 
           <div class="results-actions">
             <button type="button" class="btn" id="exportResultsBtn">Export Current Results (CSV)</button>
@@ -264,8 +258,11 @@
         </div>
 
         <!-- HISTORY -->
-        <div class="card">
-          <h3>History</h3>
+        <div class="card output-card">
+          <div class="card-head output-head">
+            <span class="badge badge-output">OUTPUTS</span>
+            <h3>History</h3>
+          </div>
           <div class="hist-actions">
             <button type="button" class="btn" id="histRefreshBtn">Refresh</button>
             <button type="button" class="btn" id="histLoadBtn">Load Selected</button>
@@ -349,6 +346,7 @@
     </footer>
   </div>
 
+  <!-- Your original JS stays the same below -->
   <script>
     // --- Safe toggle for Settings
     const settingsBtn   = document.getElementById('settingsBtn');
@@ -455,7 +453,7 @@
     function setStatus(msg, ok=true){
       if (!currencyStatus) return;
       currencyStatus.textContent = msg;
-      currencyStatus.style.color = ok ? 'var(--text,#e6e6e6)' : '#ff7979';
+      currencyStatus.style.color = ok ? 'var(--text)' : 'var(--danger)';
     }
 
     async function loadCurrencyRates(){
@@ -590,22 +588,16 @@
       refreshHistory();
     });
 
-    histDLXlsxBtn?.addEventListener('click', ()=>{
-      const ids = selectedIds();
-      const url = ids.length ? `/history/xlsx?ids=${ids.join(',')}` : '/history/xlsx';
-      window.open(url, '_blank');
-    });
-    histDLCsvBtn?.addEventListener('click', ()=>{
-      const ids = selectedIds();
-      const url = ids.length ? `/history/csv?ids=${ids.join(',')}` : '/history/csv';
-      window.open(url, '_blank');
-    });
-
-    histSelectAll?.addEventListener('change', ()=>{
-      document.querySelectorAll('.hist-row input[type=checkbox]').forEach(cb=>{
-        cb.checked = histSelectAll.checked;
-      });
-    });
+   histDLXlsxBtn?.addEventListener('click', ()=>{
+    const ids = selectedIds();
+    const url = ids.length ? `/history/xlsx?ids=${ids.join(',')}` : '/history/xlsx';
+    window.open(url, '_blank');
+  });
+  histDLCsvBtn?.addEventListener('click', ()=>{
+    const ids = selectedIds();
+    const url = ids.length ? `/history/csv?ids=${ids.join(',')}`  : '/history/csv';
+    window.open(url, '_blank');
+  });
 
     // On first load (and after each POST render), fill History
     document.addEventListener('DOMContentLoaded', refreshHistory);
